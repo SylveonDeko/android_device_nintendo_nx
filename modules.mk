@@ -75,6 +75,16 @@ BOARD_VENDOR_KERNEL_MODULES_LOAD += \
     hid-nvidia-shield \
     hid-nvidia-shield-oot
 
+# Joy-Con rails
+BOARD_VENDOR_KERNEL_MODULES_LOAD += \
+    joycon-serdev
+
+# Motion sensors
+BOARD_VENDOR_KERNEL_MODULES_LOAD += \
+    inv-icm42607x-spi \
+    inv-icm42600-spi \
+    st_lsm6dsx_spi
+
 # Copy to boot
 BOOT_KERNEL_MODULES := \
     system_heap.ko \
@@ -92,8 +102,10 @@ BOOT_KERNEL_MODULES := \
     pinctrl-max77620.ko \
     max77620-regulator.ko \
     max77812-regulator.ko \
+    max8973-regulator.ko \
     max77620-restart.ko \
     max77620-onoff.ko \
+    max77620_thermal.ko \
     max17042_battery.ko \
     tegra20-apb-dma.ko \
     r2p-tegra.ko \
@@ -105,6 +117,7 @@ BOOT_KERNEL_MODULES := \
     hwmon.ko \
     pwm-tegra.ko \
     pwm-fan.ko \
+    lm90.ko \
     pwm-regulator.ko \
     tegra-soctherm.ko \
     cqhci.ko \
@@ -137,6 +150,7 @@ BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := \
     pinctrl-max77620 \
     gpio-max77620 \
     max77812-regulator \
+    max8973-regulator \
     tegra124-cpufreq \
     spi-tegra114 \
     spi-tegra210-quad \
@@ -148,9 +162,11 @@ BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := \
     usb-conn-gpio \
     pci-tegra \
     pwm-fan \
+    lm90 \
     tegra-soctherm \
     max77620-restart \
     max77620-onoff \
+    max77620_thermal \
     max17042_battery \
     tegra-aconnect \
     sdhci-tegra \
