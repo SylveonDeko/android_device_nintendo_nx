@@ -18,15 +18,15 @@ import /vendor/etc/init/hw/init.loki_foster_e_common.rc
 import /vendor/etc/init/hw/init.sensors.nx.rc
 import /vendor/etc/init/hw/init.${ro.boot.hardware.sku}.rc
 
+on early-init
+    mount tmpfs tmpfs /metadata size=10m
+
 on init
     #setprop ro.surface_flinger.primary_display_orientation ORIENTATION_270
-    setprop ro.boot.secureos none
-    #setprop vendor.powerhal.config powerhint.${ro.boot.hardware.sku}.json
 
 on fs
     mount_all /vendor/etc/fstab.nx
     swapon_all /vendor/etc/fstab.nx
-    mount tmpfs tmpfs /metadata size=10m
 
 on post-fs-data
     chmod 0664 /sys/class/devfreq/57000000.gpu/max_freq

@@ -83,11 +83,6 @@ on early-init
     # Disable Transparent HUGEPAGE
     write /sys/kernel/mm/transparent_hugepage/enabled "never"
 
-# Free Memory tunables
-on property:sys.boot_completed=1
-    write /proc/sys/vm/extra_free_kbytes 0
-    write /proc/sys/vm/min_free_kbytes 16384
-
 # Ease any memory pressure based on power hints
 on property:vendor.powerhal.reclaim_compact_mem=*
     # Purge inode, dentry and page caches
