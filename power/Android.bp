@@ -39,7 +39,7 @@ prebuilt_etc {
 /* NOTE: vali sets kernel-side limits so scaling is locked down */
 prebuilt_etc {
     name: "powerhint.vali.json",
-    src: "powerhint.t210b01.json",
+    src: "powerhint.vali.json",
     vendor: true,
 }
 

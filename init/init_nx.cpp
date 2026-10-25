@@ -53,13 +53,7 @@ void vendor_load_properties()
 	}
 
 	if (ti.vendor_context()) {
-		std::string perfmgr_suffix;
-		if (ti.is_model("sif") || ti.is_model("modin") ||
-		    ti.is_model("fric") || ti.is_model("vali"))
-			perfmgr_suffix += ".t210b01";
-		if (ti.property_get("ro.hardware.vulkan") == "nouveau")
-			perfmgr_suffix += ".nouveau";
-
-		ti.property_set("vendor.powerhal.config", "powerhint" + perfmgr_suffix + ".json");
+		ti.property_set("vendor.powerhal.config",
+				"powerhint." + ti.property_get("ro.boot.hardware.sku") + ".json");
 	}
 }
