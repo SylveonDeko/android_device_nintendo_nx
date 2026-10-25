@@ -86,8 +86,12 @@ VENDOR_SECURITY_PATCH := 2024-12-05
 # SELinux
 #SELINUX_IGNORE_NEVERALLOWS := true
 
+BOARD_VENDOR_SEPOLICY_DIRS += device/nintendo/nx/sepolicy/vendor
+SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS += device/nintendo/nx/sepolicy/public
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += device/nintendo/nx/sepolicy/private
+
 # Include Joycond sepolicy if present
-#-include hardware/nintendo/joycond/joycond-sepolicy.mk
+-include hardware/nintendo/joycond/joycond-sepolicy.mk
 
 # Updater
 AB_OTA_UPDATER := false

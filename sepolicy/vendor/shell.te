@@ -1,2 +1,0 @@
-# Allow UART to function when enabled
-allow shell serial_device:chr_file rw_file_perms;

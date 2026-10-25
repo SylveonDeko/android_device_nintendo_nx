@@ -1,3 +1,0 @@
-# Access to JoyCons - keep this here as we define sysfs_serial
-r_dir_file(joycond, sysfs_serial)
-allow joycond sysfs_serial:file rw_file_perms;
