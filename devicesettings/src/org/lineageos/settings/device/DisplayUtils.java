@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2023 The LineageOS Project
+ * Copyright (C) 2026 SylveonDeko
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,160 +18,99 @@
 package org.lineageos.settings.device;
 
 import android.content.ContentResolver;
-import android.content.SharedPreferences;
-import android.os.RemoteException;
+import android.hardware.display.DisplayManager;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Display;
 
-import java.io.FileOutputStream;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
-import java.util.HashMap;
-
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcDisplay;
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcDisplayMode;
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcDisplayModePixEnc;
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcEdidInfo;
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcModeType;
-import vendor.nvidia.hardware.graphics.display.V1_0.INvDisplay;
 
 public class DisplayUtils {
     private static final String TAG = DisplayUtils.class.getSimpleName();
     public static final String POWER_UPDATE_INTENT = "com.lineage.devicesettings.UPDATE_POWER";
-    public static final String PANEL_BRIGHTNESS_SYSFS =
-            "/sys/class/backlight/backlight/brightness";
+    public static final String DISABLE_INTERNAL_PREF = "disable_internal_on_external_connected";
     public static final String PANEL_MODE_SYSFS =
-            "/sys/devices/50000000.host1x/tegradc.0/panel_color_mode";
-    public static final String INT_DISPLAY_MODE_SYSFS =
-            "/sys/bus/platform/devices/tegradc.0/enable";
+            "/sys/bus/mipi-dsi/devices/54300000.dsi.0/color_mode";
 
-    public static void setInternalDisplayState(boolean state) {
-        Log.d(TAG, "setInternalDisplayState: " + String.valueOf(state));
-        try {
-            FileOutputStream intModeFile = new FileOutputStream(INT_DISPLAY_MODE_SYSFS);
-            byte[] buf = new byte[2];
-
-            buf[0] = (byte) (state ? '1' : '0');
-            buf[1] = '\n';
-
-            intModeFile.write(buf);
-            intModeFile.close();
-        } catch (IOException e) {
-            Log.w(TAG, "Failed to write display state");
-        }
+    public static boolean isExternalDisplay(Display display) {
+        return display.getDisplayId() != Display.DEFAULT_DISPLAY
+                && display.getType() == Display.TYPE_EXTERNAL;
     }
 
-    public static void setDisplayMode(int display, INvDisplay displayService,
-                SharedPreferences sharedPrefs) {
-        int index = 0; // default 0 for internal
-
-        try {
-            // grab pref for external displays
-            if (display > 0) {
-                String displayUid = String.valueOf(DisplayUtils.makeDisplayLabel(
-                            displayService.edidGetInfo(display), display).hashCode());
-                HwcSvcDisplayMode defMode = displayService.getMode(display,
-                                    HwcSvcModeType.HWC_SVC_MODE_TYPE_MAX_1080P_60HZ);
-
-                String modeString = sharedPrefs.getString(("mode_" + displayUid),
-                                                        String.valueOf(defMode.index));
-
-                Log.i(TAG, "Setting mode index " + modeString
-                                                    + " for display uid " + displayUid);
-                index = Integer.parseInt(modeString);
-            }
-
-            // manually set hwc mode
-            displayService.modeDefaultSetIndex(display, index);
-            displayService.modeDefaultCommit(display);
-            displayService.modeDefaultStore(display);
-            displayService.modeUpdate(display);
-        } catch (RemoteException e) {
-            Log.e(TAG, "Failed to set mode!");
-        }
+    /** True while an external display is plugged in, whether or not Android has enabled it yet. */
+    public static boolean isExternalDisplayConnected(DisplayManager displayManager) {
+        return hasExternalDisplay(displayManager, true);
     }
 
-    public static HashMap<String, Integer> makeUidMap(INvDisplay displayService) {
-        HashMap<String, Integer> uidMap = new HashMap<String, Integer>();
-        for (int i = HwcSvcDisplay.HWC_SVC_DISPLAY_PANEL;
-                        i <= HwcSvcDisplay.HWC_SVC_DISPLAY_HDMI2; i++) {
-            try {
-                String displayUid = String.valueOf(makeDisplayLabel(
-                    displayService.edidGetInfo(i), i).hashCode()); // Unique id for disp
-                uidMap.put(displayUid, i);
-            } catch (RemoteException e) {
+    /** True while an external display is plugged in and enabled for use. */
+    public static boolean isExternalDisplayEnabled(DisplayManager displayManager) {
+        return hasExternalDisplay(displayManager, false);
+    }
+
+    /** Enables every plugged in external display that Android is still holding disabled. */
+    public static void enableExternalDisplays(DisplayManager displayManager) {
+        for (Display display : displayManager.getDisplays(
+                DisplayManager.DISPLAY_CATEGORY_ALL_INCLUDING_DISABLED)) {
+            if (display.getType() != Display.TYPE_EXTERNAL || isEnabled(displayManager, display))
                 continue;
-            }
+
+            Log.i(TAG, "Enabling external display " + display.getDisplayId());
+            displayManager.enableConnectedDisplay(display.getDisplayId());
         }
-
-        return uidMap;
     }
 
-    public static String makeDisplayLabel(HwcSvcEdidInfo edid, int display) {
-        if (!edid.monitor_name.isEmpty())
-            // report name from edid if present
-            return (edid.manufacturer_id.isEmpty() ? "" :
-                (edid.manufacturer_id + " - ")) + edid.monitor_name;
-        if (display == HwcSvcDisplay.HWC_SVC_DISPLAY_PANEL)
-            return "Internal Panel"; // Most internal panels do not have an edid
+    private static boolean hasExternalDisplay(DisplayManager displayManager,
+            boolean includeDisabled) {
+        Display[] displays = includeDisabled
+                ? displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_ALL_INCLUDING_DISABLED)
+                : displayManager.getDisplays();
 
-        return "Unknown";
-    }
-
-    public static String makeModeInfoString(HwcSvcDisplayMode mode) {
-        return String.format("%dx%d %sHz", mode.xres, mode.yres,
-                new DecimalFormat("###.##").format(mode.refresh));
-    }
-
-    public static String makeColorInfoString(HwcSvcDisplayMode mode) {
-        String encodingStr = "";
-        String colorimetryStr = "";
-
-        switch (mode.pixenc) {
-            case HwcSvcDisplayModePixEnc.HWC_SVC_DISP_PIXENC_YUV444:
-                encodingStr = "YUV444";
-                break;
-            case HwcSvcDisplayModePixEnc.HWC_SVC_DISP_PIXENC_YUV422:
-                encodingStr = "YUV422";
-                break;
-            case HwcSvcDisplayModePixEnc.HWC_SVC_DISP_PIXENC_YUV420:
-                encodingStr = "YUV420";
-                break;
-            default:
-                encodingStr = "RGB";
-                break;
+        for (Display display : displays) {
+            if (display.getType() == Display.TYPE_EXTERNAL)
+                return true;
         }
+        return false;
+    }
 
-        if (mode.colorimetry != 1)
-            colorimetryStr = "Rec. 709";
-        else
-            colorimetryStr = "Rec. 2020";
+    private static boolean isEnabled(DisplayManager displayManager, Display display) {
+        for (Display enabled : displayManager.getDisplays()) {
+            if (enabled.getDisplayId() == display.getDisplayId())
+                return true;
+        }
+        return false;
+    }
 
-        if ((mode.flags & 1) == 1)
-            colorimetryStr += " VRR";
+    public static String makeDisplayLabel(Display display) {
+        if (display.getDisplayId() == Display.DEFAULT_DISPLAY
+                && display.getType() != Display.TYPE_EXTERNAL)
+            return "Internal Panel";
 
-        if ((mode.flags & 2) == 1)
-            colorimetryStr += " HDR10";
+        String name = display.getName();
+        return name == null || name.isEmpty() ? "External Display" : name;
+    }
 
-        // Unsupported
-        if ((mode.flags & 4) == 1)
-            colorimetryStr += " DOVI";
+    public static String makeModeInfoString(Display.Mode mode) {
+        return String.format("%dx%d %sHz", mode.getPhysicalWidth(), mode.getPhysicalHeight(),
+                new DecimalFormat("###.##").format(mode.getRefreshRate()));
+    }
 
-        return String.format("%s %d-bit %s", encodingStr, mode.bpc, colorimetryStr);
+    public static boolean isMirroringEnabled(ContentResolver resolver) {
+        return Settings.Secure.getInt(resolver, Settings.Secure.MIRROR_BUILT_IN_DISPLAY, 0) != 0;
+    }
+
+    public static void setMirroringEnabled(ContentResolver resolver, boolean enabled) {
+        Settings.Secure.putInt(resolver, Settings.Secure.MIRROR_BUILT_IN_DISPLAY,
+                enabled ? 1 : 0);
     }
 
     public static void setPanelColorMode(String mode) {
         Log.d(TAG, "OLED panel mode set: " + mode);
-        try {
-            FileOutputStream colorModeFile = new FileOutputStream(PANEL_MODE_SYSFS);
-            byte[] buf = new byte[4];
-
-            buf = mode.getBytes(StandardCharsets.US_ASCII);
-
-            colorModeFile.write(buf);
-            colorModeFile.close();
+        try (FileOutputStream colorModeFile = new FileOutputStream(PANEL_MODE_SYSFS)) {
+            colorModeFile.write(mode.getBytes(StandardCharsets.US_ASCII));
         } catch (IOException e) {
             Log.w(TAG, "Failed to write color mode");
         }
@@ -178,21 +118,14 @@ public class DisplayUtils {
 
     public static String getPanelColorMode() {
         byte[] buf = new byte[4];
-        String out;
 
-        try {
-            FileInputStream colorModeFile = new FileInputStream(PANEL_MODE_SYSFS);
-
-            colorModeFile.read(buf);
-            out = new String(buf, StandardCharsets.US_ASCII);
-            Log.w(TAG, "OLED mode read color mode: " + out);
-            colorModeFile.close();
+        try (FileInputStream colorModeFile = new FileInputStream(PANEL_MODE_SYSFS)) {
+            int len = colorModeFile.read(buf);
+            return len <= 0 ? "" : new String(buf, 0, len, StandardCharsets.US_ASCII);
         } catch (IOException e) {
             Log.w(TAG, "Failed to read color mode");
-            out = new String("");
+            return "";
         }
-
-        return out;
     }
 
     public static void setPanelBrightness(ContentResolver resolver, int brightness) {

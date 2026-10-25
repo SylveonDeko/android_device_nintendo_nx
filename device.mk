@@ -114,9 +114,8 @@ PRODUCT_PACKAGES += \
 #     cec_disable.xml
 
 # Device Settings
-# TEMP
-# PRODUCT_PACKAGES += \
-#     DeviceSettingsNX
+PRODUCT_PACKAGES += \
+    DeviceSettingsNX
 
 # DocumentsUI
 # We are the exception, being an ATV device with touch

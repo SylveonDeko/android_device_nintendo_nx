@@ -30,6 +30,24 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="external_display_category"
+        android:title="@string/external_display_category_title">
+
+        <SwitchPreferenceCompat
+            android:key="mirror_display"
+            android:persistent="false"
+            android:title="@string/mirror_display_title"
+            android:summary="@string/mirror_display_summary" />
+
+        <SwitchPreferenceCompat
+            android:key="disable_internal_on_external_connected"
+            android:defaultValue="false"
+            android:title="@string/disable_internal_on_external_connected_title"
+            android:summaryOn="@string/disable_internal_on_external_connected_summary_on"
+            android:summaryOff="@string/disable_internal_on_external_connected_summary_off" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:key="joycon_category"
         android:title="@string/joycon_category_title">
 

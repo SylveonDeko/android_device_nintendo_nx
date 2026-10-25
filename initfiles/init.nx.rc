@@ -42,7 +42,7 @@ on post-fs-data
     chmod 0664 /sys/kernel/tegra_cpufreq/overclock
     chown system system /sys/kernel/tegra_cpufreq/overclock
 
-    chown system system /sys/bus/platform/devices/tegradc.0/enable
+    chown system system /sys/bus/mipi-dsi/devices/54300000.dsi.0/color_mode
 
 # enable oc only if passed from bootloader (no userspace toggle)
 #on property:vold.post_fs_data_done=1 && property:ro.boot.oc=1

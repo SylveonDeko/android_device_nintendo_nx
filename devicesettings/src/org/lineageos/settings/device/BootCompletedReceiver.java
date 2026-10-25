@@ -35,7 +35,7 @@ import org.lineageos.settings.device.DisplaySettingsPrefsCommon;
 
 public class BootCompletedReceiver extends BroadcastReceiver {
     private static final String TAG = BootCompletedReceiver.class.getSimpleName();
-    private static final String SEEN_RSMOUSE_PROP = "persist.devicesettingsnx.hasseenrsmouse";
+    private static final String SEEN_RSMOUSE_PREF = "seen_rsmouse";
     private static final String CHANNEL_ID = "switchconfig";
     private IPower mPerfMgr;
 
@@ -73,7 +73,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
         }
 
         if (SystemProperties.getBoolean(DisplaySettingsPrefsCommon.JOYCOND_RSMOUSE_PROP, true) &&
-                !SystemProperties.getBoolean(SEEN_RSMOUSE_PROP, false)) {
+                !sharedPrefs.getBoolean(SEEN_RSMOUSE_PREF, false)) {
             NotificationChannelCompat channel = new NotificationChannelCompat.Builder(
                     CHANNEL_ID,
                     NotificationManagerCompat.IMPORTANCE_MAX
@@ -94,7 +94,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
                     .setCategory(NotificationCompat.CATEGORY_SYSTEM)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .extend(new NotificationCompat.TvExtender().setChannelId(CHANNEL_ID));
-            SystemProperties.set(SEEN_RSMOUSE_PROP, "true");
+            sharedPrefs.edit().putBoolean(SEEN_RSMOUSE_PREF, true).apply();
 
             notificationManager.notify(1, builder.build());
         }

@@ -1,7 +1,23 @@
+/*
+ * Copyright (C) 2026 SylveonDeko
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package org.lineageos.settings.device;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -10,13 +26,16 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
+import android.hardware.display.DisplayManager;
 import android.hardware.nintendo.joycond.IJoycond;
 import android.hardware.nintendo.joycond.KeyMap;
+import android.os.CountDownTimer;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.os.SystemProperties;
 import android.util.Log;
+import android.view.Display;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.preference.ListPreference;
@@ -28,12 +47,6 @@ import androidx.preference.PreferenceManager;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SeekBarPreference;
 import androidx.preference.SwitchPreferenceCompat;
-
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcDisplay;
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcDisplayMode;
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcDisplayType;
-import vendor.nvidia.hardware.graphics.display.V1_0.HwcSvcModeType;
-import vendor.nvidia.hardware.graphics.display.V1_0.INvDisplay;
 
 public class DisplaySettingsPrefsCommon {
     private static final String TAG = DisplaySettingsPrefsCommon.class.getSimpleName();
@@ -53,18 +66,16 @@ public class DisplaySettingsPrefsCommon {
     private PreferenceFragmentCompat fragment;
     private Activity activity;
     private Resources res;
-    private INvDisplay mDisplayService;
+    private DisplayManager mDisplayManager;
     private String sku;
     private IJoycond mJoycond;
 
-    public DisplaySettingsPrefsCommon(PreferenceFragmentCompat fragment,
-            INvDisplay mDisplayService, String sku) {
-
+    public DisplaySettingsPrefsCommon(PreferenceFragmentCompat fragment, String sku) {
         this.fragment = fragment;
         this.res = fragment.getResources();
         this.activity = fragment.getActivity();
         this.sku = sku;
-        this.mDisplayService = mDisplayService;
+        this.mDisplayManager = activity.getSystemService(DisplayManager.class);
 
         IBinder binder = ServiceManager.getService(IJoycond.DESCRIPTOR + "/default");
         if (binder != null) {
@@ -352,7 +363,7 @@ public class DisplaySettingsPrefsCommon {
 
     private void createPanelModeSettings(PreferenceCategory category) {
         ListPreference panelColorPref = new ListPreference(category.getContext());
-        String current = DisplayUtils.getPanelColorMode();
+        String current = DisplayUtils.getPanelColorMode().trim();
         int index;
 
         String[] modes = res.getStringArray(R.array.panel_modes);
@@ -365,162 +376,172 @@ public class DisplaySettingsPrefsCommon {
 
         if (index == modes.length) {
             Log.e(TAG, "Unsupported OLED panel mode! ID: " + current);
-        } else {
+            return;
+        }
 
-            Log.w(TAG, "OLED Panel Mode Index: " + String.valueOf(index));
+        panelColorPref.setKey("panel_color_mode");
+        panelColorPref.setTitle(R.string.panel_color_setting_title);
+        panelColorPref.setEntries(R.array.panel_mode_map);
+        panelColorPref.setEntryValues(R.array.panel_modes);
+        panelColorPref.setValue(current);
+        panelColorPref.setSummary(modeMap[index]);
 
-            panelColorPref.setKey("panel_color_mode");
-            panelColorPref.setTitle(R.string.panel_color_setting_title);
-            panelColorPref.setEntries(R.array.panel_mode_map);
-            panelColorPref.setEntryValues(R.array.panel_modes);
-            panelColorPref.setValue(current);
-            panelColorPref.setSummary(modeMap[index]);
+        panelColorPref.setOnPreferenceChangeListener(
+                new Preference.OnPreferenceChangeListener() {
+                    @Override
+                    public boolean onPreferenceChange(Preference preference,
+                            Object newValue) {
+                        int newIndex;
 
-            panelColorPref.setOnPreferenceChangeListener(
+                        DisplayUtils.setPanelColorMode((String) newValue);
+
+                        for (newIndex = 0; newIndex < modes.length; newIndex++) {
+                            if (((String) newValue).equals(modes[newIndex])) {
+                                panelColorPref.setSummary(modeMap[newIndex]);
+                                break;
+                            }
+                        }
+                        return true;
+                    }
+                });
+
+        category.addPreference(panelColorPref);
+    }
+
+    public void createMirrorSettings() {
+        SwitchPreferenceCompat mirrorPref = fragment.findPreference("mirror_display");
+
+        if (mirrorPref == null)
+            return;
+
+        mirrorPref.setChecked(DisplayUtils.isMirroringEnabled(activity.getContentResolver()));
+        mirrorPref.setOnPreferenceChangeListener(
+                new Preference.OnPreferenceChangeListener() {
+                    @Override
+                    public boolean onPreferenceChange(Preference preference, Object newValue) {
+                        DisplayUtils.setMirroringEnabled(activity.getContentResolver(),
+                                (Boolean) newValue);
+                        return true;
+                    }
+                });
+    }
+
+    public void createDisplaySettings(PreferenceScreen preferenceScreen) {
+        for (Display display : mDisplayManager.getDisplays()) {
+            if (display.getDisplayId() != Display.DEFAULT_DISPLAY
+                    && !DisplayUtils.isExternalDisplay(display))
+                continue;
+
+            PreferenceCategory category = new PreferenceCategory(
+                    preferenceScreen.getContext());
+
+            category.setTitle(DisplayUtils.makeDisplayLabel(display));
+            preferenceScreen.addPreference(category);
+            populateDisplayCategory(category, display);
+        }
+    }
+
+    private void populateDisplayCategory(PreferenceCategory category, Display display) {
+        List<Display.Mode> availableModes = new ArrayList<>(
+                Arrays.asList(display.getSupportedModes()));
+        Display.Mode currentMode = display.getMode();
+
+        availableModes.sort(Comparator
+                .comparingInt(Display.Mode::getPhysicalWidth)
+                .thenComparingInt(Display.Mode::getPhysicalHeight)
+                .thenComparingDouble(Display.Mode::getRefreshRate)
+                .reversed());
+
+        if (availableModes.size() > 1) {
+            ListPreference modesPreference = new ListPreference(category.getContext());
+            ArrayList<String> displayedModes = new ArrayList<>();
+            ArrayList<String> modeIds = new ArrayList<>();
+
+            availableModes.forEach((mode) -> displayedModes.add(
+                    DisplayUtils.makeModeInfoString(mode)));
+            availableModes.forEach((mode) -> modeIds.add(String.valueOf(mode.getModeId())));
+
+            modesPreference.setEntries(displayedModes.toArray(
+                    new CharSequence[displayedModes.size()]));
+            modesPreference.setEntryValues(modeIds.toArray(
+                    new CharSequence[modeIds.size()]));
+            modesPreference.setTitle(R.string.mode_selection_title);
+            modesPreference.setSummary(DisplayUtils.makeModeInfoString(currentMode));
+            modesPreference.setKey("mode_" + display.getDisplayId());
+            modesPreference.setPersistent(false);
+            modesPreference.setValue(String.valueOf(currentMode.getModeId()));
+
+            modesPreference.setOnPreferenceChangeListener(
                     new Preference.OnPreferenceChangeListener() {
                         @Override
                         public boolean onPreferenceChange(Preference preference,
                                 Object newValue) {
-                            int newIndex;
+                            int modeId = Integer.parseInt((String) newValue);
 
-                            DisplayUtils.setPanelColorMode((String) newValue);
-
-                            for (newIndex = 0; newIndex < modes.length; newIndex++) {
-                                if (((String) newValue).equals(modes[newIndex])) {
-                                    panelColorPref.setSummary(modeMap[newIndex]);
+                            for (Display.Mode mode : availableModes) {
+                                if (mode.getModeId() == modeId) {
+                                    performModeChange(display, mode);
                                     break;
                                 }
                             }
-                            return true;
+                            return false;
                         }
                     });
+
+            category.addPreference(modesPreference);
         }
+
+        if (display.getDisplayId() == Display.DEFAULT_DISPLAY && sku.equals("fric"))
+            createPanelModeSettings(category);
     }
 
-    public void createDisplaySettings(PreferenceScreen preferenceScreen) {
-        if (mDisplayService == null) {
-            Log.e(TAG, "Display service is null! Skipping display settings creation.");
-            return;
-        }
+    private void performModeChange(Display display, Display.Mode mode) {
+        display.setUserPreferredDisplayMode(mode, false);
 
-        for (int i = HwcSvcDisplay.HWC_SVC_DISPLAY_PANEL; i <= HwcSvcDisplay.HWC_SVC_DISPLAY_HDMI2; i++) {
-            PreferenceCategory category = new PreferenceCategory(
-                    preferenceScreen.getContext());
+        DialogInterface.OnClickListener confirmationDialogClickListener =
+                new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                switch (which) {
+                    case DialogInterface.BUTTON_POSITIVE:
+                        display.setUserPreferredDisplayMode(mode, true);
+                        break;
 
-            if (!initializeDisplayCategory(category, i))
-                continue;
-
-            preferenceScreen.addPreference(category);
-            populateDisplayCategory(category, i);
-
-        }
-    }
-
-    private boolean initializeDisplayCategory(PreferenceCategory category,
-            int display) {
-        try {
-            int type = mDisplayService.displayGetType(display);
-            ArrayList<HwcSvcDisplayMode> availableModes = mDisplayService
-                    .modeGetList(display);
-
-            if (availableModes.size() == 0)
-                return false; // Display is not connected
-
-            category.setTitle(DisplayUtils.makeDisplayLabel(mDisplayService
-                    .edidGetInfo(display), display));
-            category.setSummary(HwcSvcDisplayType.toString(type));
-        } catch (RemoteException e) {
-            Log.e(TAG, "Failed to read display info");
-            return false;
-        }
-
-        return true;
-    }
-
-    private void populateDisplayCategory(PreferenceCategory category, int display) {
-        String displayUid;
-        HwcSvcDisplayMode currentMode;
-        ArrayList<HwcSvcDisplayMode> availableModes;
-
-        try {
-            displayUid = String.valueOf(DisplayUtils.makeDisplayLabel(mDisplayService
-                    .edidGetInfo(display), display).hashCode());
-            currentMode = mDisplayService.getMode(display,
-                    HwcSvcModeType.HWC_SVC_MODE_TYPE_CURRENT);
-            availableModes = mDisplayService.modeGetList(display);
-        } catch (RemoteException e) {
-            Log.e(TAG, "Failed to read display info");
-            return;
-        }
-
-        // Sort by resolution and refresh rate
-        Collections.sort(availableModes, (Comparator<HwcSvcDisplayMode>) (a, b) -> {
-            HwcSvcDisplayMode modeA = (HwcSvcDisplayMode) a;
-            HwcSvcDisplayMode modeB = (HwcSvcDisplayMode) b;
-
-            if (modeA.xres == modeB.xres) {
-                if (modeA.yres == modeB.yres) {
-                    if (modeA.refresh == modeB.refresh) {
-                        if (modeA.flags > modeB.flags)
-                            return -1;
-                        else if (modeA.flags < modeB.flags)
-                            return 1;
-                        else
-                            return 0;
-                    } else if (modeA.refresh > modeB.refresh)
-                        return -1;
-                    else
-                        return 1;
-                } else if (modeA.yres > modeB.yres) {
-                    return -1;
-                } else {
-                    return 1;
+                    case DialogInterface.BUTTON_NEGATIVE:
+                        display.resetUserPreferredDisplayMode();
+                        break;
                 }
-            } else if (modeA.xres > modeB.xres) {
-                return -1;
-            } else {
-                return 1;
+
+                activity.recreate();
             }
-        });
+        };
 
-        ListPreference modesPreference = new ListPreference(category.getContext());
-        ArrayList<String> displayedModes = new ArrayList<>();
-        ArrayList<String> modeIndices = new ArrayList<>();
+        int waitTime = res.getInteger(R.integer.mode_confirmation_wait_time);
 
-        availableModes.forEach((mode) -> displayedModes.add(DisplayUtils
-                .makeModeInfoString(mode) + " " + DisplayUtils.makeColorInfoString(mode)));
-        availableModes.forEach((mode) -> modeIndices.add(String.valueOf(mode.index)));
+        AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getView().getContext());
+        builder.setTitle(R.string.mode_confirmation_title)
+                .setPositiveButton(android.R.string.ok, confirmationDialogClickListener)
+                .setNegativeButton(android.R.string.cancel, confirmationDialogClickListener)
+                .setMessage(fragment.getString(R.string.mode_confirmation_summary, waitTime));
 
-        modesPreference.setEntries(displayedModes.toArray(
-                new CharSequence[displayedModes.size()]));
-        modesPreference.setEntryValues(modeIndices.toArray(
-                new CharSequence[modeIndices.size()]));
-        modesPreference.setTitle(R.string.mode_selection_title);
-        modesPreference.setSummary(DisplayUtils.makeModeInfoString(currentMode) + "\n"
-                + DisplayUtils.makeColorInfoString(currentMode));
-        modesPreference.setKey("mode_" + displayUid);
-        modesPreference.setValue(String.valueOf(currentMode.index));
+        AlertDialog confirmationDialog = builder.create();
+        confirmationDialog.show();
 
-        category.addPreference(modesPreference);
-
-        // Show checkbox to disable internal panel when an external display is connected
-        if (display == HwcSvcDisplay.HWC_SVC_DISPLAY_PANEL) {
-            SwitchPreferenceCompat disableInternalOnExternalConnectedPreference =
-                    new SwitchPreferenceCompat(category.getContext());
-            disableInternalOnExternalConnectedPreference
-                    .setTitle(R.string.disable_internal_on_external_connected_title);
-            disableInternalOnExternalConnectedPreference
-                    .setSummaryOn(R.string.disable_internal_on_external_connected_summary_on);
-            disableInternalOnExternalConnectedPreference
-                    .setSummaryOff(R.string.disable_internal_on_external_connected_summary_off);
-            disableInternalOnExternalConnectedPreference
-                    .setKey("disable_internal_on_external_connected");
-
-            category.addPreference(disableInternalOnExternalConnectedPreference);
-
-            if (sku.equals("fric")) {
-                createPanelModeSettings(category);
+        new CountDownTimer(waitTime * 1000, 1000) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                if (fragment.isAdded())
+                    confirmationDialog.setMessage(
+                            fragment.getString(R.string.mode_confirmation_summary,
+                                    millisUntilFinished / 1000));
             }
-        }
+
+            @Override
+            public void onFinish() {
+                if (fragment.isAdded() && confirmationDialog.isShowing())
+                    confirmationDialog.getButton(DialogInterface.BUTTON_NEGATIVE)
+                            .performClick();
+            }
+        }.start();
     }
 }

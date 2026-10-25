@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2024 The LineageOS Project
+ * Copyright (C) 2026 SylveonDeko
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,135 +22,223 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.hardware.devicestate.DeviceState;
+import android.hardware.devicestate.DeviceStateManager;
+import android.hardware.devicestate.DeviceStateRequest;
+import android.hardware.display.DisplayManager;
+import android.hardware.power.IPower;
+import android.hardware.power.Mode;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.os.SystemProperties;
 import android.util.Log;
+import android.view.Display;
 import android.view.IWindowManager;
-import android.view.WindowManagerPolicyConstants;
-
-import android.hardware.power.IPower;
-import android.hardware.power.Mode;
-
-import vendor.nvidia.hardware.graphics.display.V1_0.INvDisplay;
 
 public class DockService extends Service {
     private static final String TAG = DockService.class.getSimpleName();
     private static final String SUSTAINED_PERF_PROP = "ro.boot.oc";
 
-    final private Receiver mReceiver = new Receiver();
-    private INvDisplay mDisplayService;
+    private final Receiver mReceiver = new Receiver();
+    private final DisplayListener mDisplayListener = new DisplayListener();
+    private DisplayManager mDisplayManager;
+    private DeviceStateManager mDeviceStateManager;
     private IWindowManager mWindowManager;
     private IPower mPerfMgr;
+    private boolean mExternalDisplayConnected;
+    private int mDockedStateId = -1;
+    private boolean mDockedStateRequested;
+    private SharedPreferences mPrefs;
+    private final SharedPreferences.OnSharedPreferenceChangeListener mPrefListener =
+            (prefs, key) -> {
+                if (DisplayUtils.DISABLE_INTERNAL_PREF.equals(key))
+                    updateDockedState();
+            };
 
     @Override
     public IBinder onBind(Intent intent) {
-        // We don't provide binding, so return null
         return null;
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
+    public void onCreate() {
+        super.onCreate();
+
         mWindowManager = IWindowManager.Stub.asInterface(
-                                ServiceManager.getService(Context.WINDOW_SERVICE));
+                ServiceManager.getService(Context.WINDOW_SERVICE));
         mPerfMgr = IPower.Stub.asInterface(
-            ServiceManager.waitForDeclaredService(IPower.DESCRIPTOR + "/default"));
+                ServiceManager.waitForDeclaredService(IPower.DESCRIPTOR + "/default"));
+        mDisplayManager = getSystemService(DisplayManager.class);
+        mDeviceStateManager = getSystemService(DeviceStateManager.class);
+        mDeviceStateManager.registerCallback(getMainExecutor(), state -> {});
+        mDockedStateId = findDockedStateId();
 
-        try {
-            mDisplayService = INvDisplay.getService(true /* retry */);
-        } catch (RemoteException e) {
-            throw new RuntimeException(e);
-        }
+        mPrefs = getSharedPreferences(
+                "org.lineageos.settings.device_preferences", Context.MODE_PRIVATE);
+        mPrefs.registerOnSharedPreferenceChangeListener(mPrefListener);
 
+        mExternalDisplayConnected = DisplayUtils.isExternalDisplayConnected(mDisplayManager);
+        updateDockedState();
+        mDisplayManager.registerDisplayListener(mDisplayListener,
+                new Handler(Looper.getMainLooper()),
+                DisplayManager.EVENT_TYPE_DISPLAY_ADDED
+                        | DisplayManager.EVENT_TYPE_DISPLAY_REMOVED
+                        | DisplayManager.EVENT_TYPE_DISPLAY_CHANGED,
+                DisplayManager.PRIVATE_EVENT_TYPE_DISPLAY_CONNECTION_CHANGED);
         mReceiver.init();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        updatePowerState();
 
         return super.onStartCommand(intent, flags, startId);
     }
 
-    final class Receiver extends BroadcastReceiver {
-        private boolean mExternalDisplayConnected = false;
+    @Override
+    public void onDestroy() {
+        mPrefs.unregisterOnSharedPreferenceChangeListener(mPrefListener);
+        mDisplayManager.unregisterDisplayListener(mDisplayListener);
+        unregisterReceiver(mReceiver);
+        setDockedStateRequested(false);
+        super.onDestroy();
+    }
 
-        private void updatePowerState(Context context, boolean connected) {
-            final SharedPreferences sharedPrefs = context
-                    .getSharedPreferences("org.lineageos.settings.device_preferences",
-                            Context.MODE_PRIVATE);
-            final boolean perfMode = sharedPrefs.getBoolean("perf_mode", false);
-            final boolean sustainedPerf = SystemProperties.getBoolean(SUSTAINED_PERF_PROP, false);
+    private int findDockedStateId() {
+        for (DeviceState state : mDeviceStateManager.getSupportedDeviceStates()) {
+            if (state.hasProperty(DeviceState.PROPERTY_LAPTOP_HARDWARE_CONFIGURATION_DOCKED))
+                return state.getIdentifier();
+        }
+        Log.w(TAG, "No docked device state declared");
+        return -1;
+    }
 
-            try {
-                if (connected || sustainedPerf) {
-                    mPerfMgr.setMode(Mode.LOW_POWER, false);
-                    if (perfMode)
-                        mPerfMgr.setMode(Mode.SUSTAINED_PERFORMANCE, true);
-                    else
-                        mPerfMgr.setMode(Mode.SUSTAINED_PERFORMANCE, false);
-                } else {
-                    mPerfMgr.setMode(Mode.SUSTAINED_PERFORMANCE, false);
-                    if (perfMode)
-                        mPerfMgr.setMode(Mode.LOW_POWER, false);
-                    else
-                        mPerfMgr.setMode(Mode.LOW_POWER, true);
-                }
-            } catch (RemoteException e) {
-                Log.e(TAG, "Failed to set power profiles");
+    private void updatePowerState() {
+        final SharedPreferences sharedPrefs = getSharedPreferences(
+                "org.lineageos.settings.device_preferences", Context.MODE_PRIVATE);
+        final boolean perfMode = sharedPrefs.getBoolean("perf_mode", false);
+        final boolean sustainedPerf = SystemProperties.getBoolean(SUSTAINED_PERF_PROP, false);
+
+        try {
+            final IPower power = getPowerHal();
+            if (mExternalDisplayConnected || sustainedPerf) {
+                power.setMode(Mode.LOW_POWER, false);
+                power.setMode(Mode.SUSTAINED_PERFORMANCE, perfMode);
+            } else {
+                power.setMode(Mode.SUSTAINED_PERFORMANCE, false);
+                power.setMode(Mode.LOW_POWER, !perfMode);
             }
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to set power profiles");
+        }
+    }
+
+    private IPower getPowerHal() {
+        if (mPerfMgr == null || !mPerfMgr.asBinder().isBinderAlive()) {
+            mPerfMgr = IPower.Stub.asInterface(
+                    ServiceManager.waitForDeclaredService(IPower.DESCRIPTOR + "/default"));
+        }
+        return mPerfMgr;
+    }
+
+    private void onExternalDisplayChanged() {
+        final boolean connected = DisplayUtils.isExternalDisplayConnected(mDisplayManager);
+
+        if (connected != mExternalDisplayConnected) {
+            Log.i(TAG, "External display " + (connected ? "connected" : "disconnected"));
+            mExternalDisplayConnected = connected;
+            updatePowerState();
+
+            if (connected)
+                dismissKeyguard();
         }
 
+        updateDockedState();
+    }
+
+    private void updateDockedState() {
+        final boolean wanted = mExternalDisplayConnected
+                && mPrefs.getBoolean(DisplayUtils.DISABLE_INTERNAL_PREF, false);
+
+        if (wanted)
+            DisplayUtils.enableExternalDisplays(mDisplayManager);
+
+        setDockedStateRequested(wanted && DisplayUtils.isExternalDisplayEnabled(mDisplayManager));
+    }
+
+    private void setDockedStateRequested(boolean requested) {
+        if (requested == mDockedStateRequested || mDockedStateId < 0)
+            return;
+
+        Log.i(TAG, (requested ? "Requesting" : "Cancelling") + " the docked device state");
+        if (requested) {
+            mDeviceStateManager.requestBaseStateOverride(
+                    DeviceStateRequest.newBuilder(mDockedStateId).build(), null, null);
+        } else {
+            mDeviceStateManager.cancelBaseStateOverride();
+        }
+        mDockedStateRequested = requested;
+    }
+
+    private void dismissKeyguard() {
+        try {
+            mWindowManager.dismissKeyguard(null, null);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to dismiss keyguard");
+        }
+    }
+
+    final class DisplayListener implements DisplayManager.DisplayListener {
+        @Override
+        public void onDisplayAdded(int displayId) {
+            onExternalDisplayChanged();
+        }
+
+        @Override
+        public void onDisplayRemoved(int displayId) {
+            onExternalDisplayChanged();
+        }
+
+        @Override
+        public void onDisplayChanged(int displayId) {
+            onExternalDisplayChanged();
+        }
+
+        @Override
+        public void onDisplayConnected(int displayId) {
+            onExternalDisplayChanged();
+        }
+
+        @Override
+        public void onDisplayDisconnected(int displayId) {
+            onExternalDisplayChanged();
+        }
+    }
+
+    final class Receiver extends BroadcastReceiver {
         public void init() {
             final IntentFilter filter = new IntentFilter();
 
-            filter.addAction(WindowManagerPolicyConstants.ACTION_HDMI_PLUGGED);
             filter.addAction(Intent.ACTION_SCREEN_ON);
             filter.addAction(Intent.ACTION_USER_PRESENT);
             filter.addAction(DisplayUtils.POWER_UPDATE_INTENT);
 
-            registerReceiver(this, filter);
+            registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         }
 
         @Override
         public void onReceive(Context context, Intent intent) {
-            SharedPreferences sharedPrefs = context.getSharedPreferences(
-                    "org.lineageos.settings.device_preferences", Context.MODE_PRIVATE);
-            final String action = intent.getAction();
-            final boolean connected = intent.getBooleanExtra(
-                    WindowManagerPolicyConstants.EXTRA_HDMI_PLUGGED_STATE, false);
-
-            switch (action) {
-                case WindowManagerPolicyConstants.ACTION_HDMI_PLUGGED:
-                    if (mExternalDisplayConnected)
-                        DisplayUtils.setDisplayMode(1, mDisplayService,
-                            sharedPrefs);
-                    else
-                        DisplayUtils.setDisplayMode(0, mDisplayService,
-                            sharedPrefs);
-
-                    mExternalDisplayConnected = connected;
-
-                    updatePowerState(context, mExternalDisplayConnected);
-
+            switch (intent.getAction()) {
                 case Intent.ACTION_SCREEN_ON:
-                    Log.i(TAG, "Screen on");
-
-                    DisplayUtils.setInternalDisplayState(!(mExternalDisplayConnected &&
-                            sharedPrefs.getBoolean("disable_internal_on_external_connected",
-                                    false)));
-
-                    // Unlock device automatically if docked and reset res otherwise to
-                    // work around broken HWC rotation
-                    try {
-                        if (mExternalDisplayConnected) {
-                            mWindowManager.dismissKeyguard(null, null);
-                        }
-                    } catch (Exception ex) {
-                        Log.w(TAG, "Failed to dismiss keyguard and reset resolution");
-                    }
-
+                    if (mExternalDisplayConnected)
+                        dismissKeyguard();
                     break;
-
                 case DisplayUtils.POWER_UPDATE_INTENT:
                 case Intent.ACTION_USER_PRESENT:
-                    updatePowerState(context, mExternalDisplayConnected);
+                    updatePowerState();
                     break;
                 default:
                     break;
