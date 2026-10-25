@@ -136,9 +136,9 @@ PRODUCT_PACKAGES += \
     excluded-input-devices.xml
 
 # Joycons
-# PRODUCT_PACKAGES += \
-#     android.hardware.nintendo.joycond-service \
-#     jc_setup
+PRODUCT_PACKAGES += \
+    android.hardware.nintendo.joycond-service \
+    jc_setup
 
 # Keylayouts
 PRODUCT_PACKAGES += \

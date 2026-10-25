@@ -12,6 +12,10 @@
    "target_path": "hardware/nintendo/arm-trusted-firmware"
  },
  {
+   "repository": "android_hardware_nintendo_joycond",
+   "target_path": "hardware/nintendo/joycond"
+ },
+ {
    "repository": "android_hardware_intel_sensors-iio",
    "target_path": "hardware/intel/sensors-iio"
  },

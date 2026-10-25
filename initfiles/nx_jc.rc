@@ -1,5 +1,5 @@
 on post-fs-data
-    mount vfat /dev/block/platform/sdhci-tegra.0/by-name/hos_data /mnt/vendor/factory rw noatime context=u:object_r:factory_file:s0
+    mount vfat /dev/block/by-name/hos_data /mnt/vendor/factory rw noatime context=u:object_r:factory_file:s0
     exec_start vendor.jc_setup
     umount /mnt/vendor/factory
 

@@ -77,10 +77,17 @@ prebuilt_etc {
     sub_dir: "staging",
 }
 
-cc_prebuilt_binary {
+sh_binary {
     name: "jc_setup",
-    srcs: ["jc_setup.sh"],
-    stem: "jc_setup.sh",
+    filename: "jc_setup.sh",
+    src: "jc_setup.sh",
     vendor: true,
-    init_rc: ["nx_jc.rc"],
+    required: ["nx_jc.rc"],
+}
+
+prebuilt_etc {
+    name: "nx_jc.rc",
+    src: "nx_jc.rc",
+    vendor: true,
+    sub_dir: "init",
 }
