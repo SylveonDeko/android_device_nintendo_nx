@@ -124,12 +124,12 @@ public class DockService extends Service {
 
         try {
             final IPower power = getPowerHal();
-            if (mExternalDisplayConnected || sustainedPerf) {
+            if (perfMode) {
                 power.setMode(Mode.LOW_POWER, false);
-                power.setMode(Mode.SUSTAINED_PERFORMANCE, perfMode);
+                power.setMode(Mode.SUSTAINED_PERFORMANCE, true);
             } else {
                 power.setMode(Mode.SUSTAINED_PERFORMANCE, false);
-                power.setMode(Mode.LOW_POWER, !perfMode);
+                power.setMode(Mode.LOW_POWER, !mExternalDisplayConnected && !sustainedPerf);
             }
         } catch (RemoteException e) {
             Log.e(TAG, "Failed to set power profiles");
