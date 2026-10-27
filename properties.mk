@@ -25,6 +25,10 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
     atv.setup.bt_remote_pairing=false
 
 
+# Lights
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.vendor.light.notification_led=:home
+
 # USB configfs
 PRODUCT_PROPERTY_OVERRIDES += \
 	ro.vendor.usb.pid.adb=7104 \

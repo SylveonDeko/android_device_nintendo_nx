@@ -80,4 +80,6 @@
 
     <!-- Use proper headphone jack detection -->
     <bool name="config_useDevInputEventForAudioJack">true</bool>
+
+    <bool name="config_intrusiveNotificationLed">true</bool>
 </resources>
