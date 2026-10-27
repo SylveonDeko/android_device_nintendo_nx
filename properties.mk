@@ -29,6 +29,22 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
 PRODUCT_VENDOR_PROPERTIES += \
     ro.vendor.light.notification_led=:home
 
+PRODUCT_VENDOR_PROPERTIES += \
+    vendor.vibrator.band_gain_node=device/rumble_band_gain \
+    vendor.vibrator.device_names=Serial,Lite \
+    vendor.vibrator.effect.click.duration_ms=12 \
+    vendor.vibrator.effect.double_click.duration_ms=60 \
+    vendor.vibrator.effect.heavy_click.duration_ms=20 \
+    vendor.vibrator.effect.pop.duration_ms=8 \
+    vendor.vibrator.effect.texture_tick.duration_ms=6 \
+    vendor.vibrator.effect.thud.duration_ms=40 \
+    vendor.vibrator.effect.tick.duration_ms=8 \
+    vendor.vibrator.frequency_node=device/rumble_frequency \
+    vendor.vibrator.frequency_map=41:0.3,80:0.8,160:1.5,240:1.1,320:1.3,480:0.8,640:0.5,1000:0.3,1252:0.2 \
+    vendor.vibrator.resonant_frequency_hz=160 \
+    vendor.vibrator.click_frequency_hz=320 \
+    vendor.vibrator.thud_frequency_hz=100
+
 # USB configfs
 PRODUCT_PROPERTY_OVERRIDES += \
 	ro.vendor.usb.pid.adb=7104 \
