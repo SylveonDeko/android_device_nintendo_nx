@@ -51,6 +51,15 @@
         android:key="joycon_category"
         android:title="@string/joycon_category_title">
 
+        <Preference
+            android:key="joycon_pairing"
+            android:title="@string/joycon_pairing_title"
+            android:summary="@string/joycon_pairing_summary">
+            <intent
+                android:targetPackage="org.lineageos.settings.device"
+                android:targetClass="org.lineageos.settings.device.ControllerPairingActivity" />
+        </Preference>
+
         <SwitchPreferenceCompat
             android:key="joycon_analog"
             android:title="@string/analog_title"

@@ -74,6 +74,12 @@
         </activity>
 
         <activity
+            android:name=".ControllerPairingActivity"
+            android:label="@string/joycon_pairing_title"
+            android:theme="@style/Theme.SubSettingsBase.Expressive"
+            android:exported="false" />
+
+        <activity
             android:name=".DisplaySettingsLeanbackActivity"
             android:label="@string/display_panel_title"
             android:theme="@style/LeanbackPreferences"

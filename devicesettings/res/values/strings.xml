@@ -44,4 +44,20 @@
     <string name="disable_internal_on_external_connected_summary_off">The console screen stays on while an external display is connected</string>
     <string name="rsmouse_notif_title">Right Stick Mouse enabled</string>
     <string name="rsmouse_notif_content">Click with triggers, use the screenshot button to enable/disable</string>
+    <string name="joycon_pairing_title">Change Grip and Order</string>
+    <string name="joycon_pairing_summary">Use two Joy-Cons as a pair or one on its own</string>
+    <string name="joycon_pairing_instructions">Press L and R to use two Joy-Cons together.\nPress SL and SR to use one on its own.</string>
+    <string name="joycon_pairing_empty">No controllers connected</string>
+    <string name="joycon_player">Player %1$d</string>
+    <string name="joycon_waiting">Waiting for the other Joy-Con</string>
+    <string name="joycon_paired_half">Paired</string>
+    <string name="joycon_single">Single</string>
+    <string name="joycon_disconnected">disconnected</string>
+    <string name="joycon_model_pro">Pro Controller</string>
+    <string name="joycon_model_snes">SNES Controller</string>
+    <string name="joycon_model_left">Left Joy-Con</string>
+    <string name="joycon_model_right">Right Joy-Con</string>
+    <string name="joycon_model_lite">Built-in controls</string>
+    <string name="joycon_model_unknown">Controller</string>
+    <string name="joycon_rail">rail</string>
 </resources>

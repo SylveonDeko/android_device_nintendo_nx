@@ -43,6 +43,6 @@ android_app {
         "androidx.leanback_leanback",
         "org.lineageos.settings.resources",
         "org.lineageos.platform.internal",
-        "android.hardware.nintendo.joycond-V1-java",
+        "android.hardware.nintendo.joycond-V2-java",
     ],
 }

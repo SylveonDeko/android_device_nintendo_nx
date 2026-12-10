@@ -1,7 +1,7 @@
 <compatibility-matrix version="1.0" type="framework">
     <hal format="aidl" optional="true">
         <name>android.hardware.nintendo.joycond</name>
-        <version>1</version>
+        <version>1-2</version>
         <interface>
             <name>IJoycond</name>
             <instance>default</instance>
