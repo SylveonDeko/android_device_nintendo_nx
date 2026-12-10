@@ -32,7 +32,7 @@ PRODUCT_VENDOR_PROPERTIES += \
 
 # Lights
 PRODUCT_VENDOR_PROPERTIES += \
-    ro.vendor.light.notification_led=:home
+    ro.vendor.light.notification_led=:player-5
 
 PRODUCT_VENDOR_PROPERTIES += \
     vendor.vibrator.band_gain_node=device/rumble_band_gain \

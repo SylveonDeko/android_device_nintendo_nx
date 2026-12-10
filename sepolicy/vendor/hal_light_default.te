@@ -1,0 +1,5 @@
+# Copyright (C) 2026 SylveonDeko
+
+r_dir_file(hal_light_default, sysfs_leds)
+r_dir_file(hal_light_default, sysfs)
+allow hal_light_default sysfs:file w_file_perms;
