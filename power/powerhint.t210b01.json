@@ -27,6 +27,13 @@
             "Values": [ "76800000", "153600000", "230400000", "307200000", "384000000", "460800000", "537600000", "614400000", "691200000", "768000000", "844800000", "921600000", "998400000", "1075200000", "1152000000", "1228800000", "1267200000" ],
             "DefaultIndex": 11,
             "ResetOnInit": true
+        },
+        {
+            "Name": "BluetoothSleep",
+            "Path": "vendor.bluetooth.sleep",
+            "Values": [ "0", "1" ],
+            "DefaultIndex": 1,
+            "Type": "Property"
         }
     ],
     "Actions": [
@@ -50,6 +57,7 @@
         { "PowerHint": "LOW_POWER", "Node": "CPUMinFreq", "Duration": 0, "Value": "204000" },
         { "PowerHint": "LOW_POWER", "Node": "CPUMaxFreq", "Duration": 0, "Value": "1785000" },
         { "PowerHint": "LOW_POWER", "Node": "GPUMinFreq", "Duration": 0, "Value": "76800000" },
-        { "PowerHint": "LOW_POWER", "Node": "GPUMaxFreq", "Duration": 0, "Value": "768000000" }
+        { "PowerHint": "LOW_POWER", "Node": "GPUMaxFreq", "Duration": 0, "Value": "768000000" },
+        { "PowerHint": "INTERACTIVE", "Node": "BluetoothSleep", "Duration": 0, "Value": "0" }
     ]
 }
