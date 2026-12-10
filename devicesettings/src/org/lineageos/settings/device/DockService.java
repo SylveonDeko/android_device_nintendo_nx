@@ -163,7 +163,7 @@ public class DockService extends Service {
         final boolean wanted = mExternalDisplayConnected
                 && mPrefs.getBoolean(DisplayUtils.DISABLE_INTERNAL_PREF, false);
 
-        if (wanted)
+        if (mExternalDisplayConnected)
             DisplayUtils.enableExternalDisplays(mDisplayManager);
 
         setDockedStateRequested(wanted && DisplayUtils.isExternalDisplayEnabled(mDisplayManager));
