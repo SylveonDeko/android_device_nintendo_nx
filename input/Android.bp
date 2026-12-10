@@ -25,3 +25,51 @@ prebuilt_usr_keylayout {
     src: "gpio-keys.kl",
     vendor: true,
 }
+
+prebuilt_usr_keylayout {
+    name: "Vendor_057e_Product_2006.kl",
+    src: "Vendor_057e_Product_2006.kl",
+    vendor: true,
+}
+
+prebuilt_usr_keylayout {
+    name: "Vendor_057e_Product_2007.kl",
+    src: "Vendor_057e_Product_2007.kl",
+    vendor: true,
+}
+
+prebuilt_usr_keylayout {
+    name: "Vendor_057e_Product_2009.kl",
+    src: "Vendor_057e_Product_2009.kl",
+    vendor: true,
+}
+
+prebuilt_usr_keylayout {
+    name: "Vendor_057e_Product_200e.kl",
+    src: "Vendor_057e_Product_200e.kl",
+    vendor: true,
+}
+
+prebuilt_usr_idc {
+    name: "Vendor_057e_Product_2006.idc",
+    src: "Vendor_057e_Product_2006.idc",
+    vendor: true,
+}
+
+prebuilt_usr_idc {
+    name: "Vendor_057e_Product_2007.idc",
+    src: "Vendor_057e_Product_2007.idc",
+    vendor: true,
+}
+
+prebuilt_usr_idc {
+    name: "Vendor_057e_Product_2009.idc",
+    src: "Vendor_057e_Product_2009.idc",
+    vendor: true,
+}
+
+prebuilt_usr_idc {
+    name: "Vendor_057e_Product_200e.idc",
+    src: "Vendor_057e_Product_200e.idc",
+    vendor: true,
+}

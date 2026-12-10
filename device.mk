@@ -143,7 +143,15 @@ PRODUCT_PACKAGES += \
 
 # Keylayouts
 PRODUCT_PACKAGES += \
-    gpio-keys.kl
+    gpio-keys.kl \
+    Vendor_057e_Product_2006.kl \
+    Vendor_057e_Product_2007.kl \
+    Vendor_057e_Product_2009.kl \
+    Vendor_057e_Product_200e.kl \
+    Vendor_057e_Product_2006.idc \
+    Vendor_057e_Product_2007.idc \
+    Vendor_057e_Product_2009.idc \
+    Vendor_057e_Product_200e.idc
 
 # Loadable kernel modules
 PRODUCT_PACKAGES += \
