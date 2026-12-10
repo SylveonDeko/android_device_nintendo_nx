@@ -30,6 +30,10 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.vendor.health.periodic_chores_interval_fast=-1 \
     ro.vendor.health.periodic_chores_interval_slow=-1
 
+# Graphics
+PRODUCT_VENDOR_PROPERTIES += \
+    debug.renderengine.backend=skiavkthreaded
+
 # Lights
 PRODUCT_VENDOR_PROPERTIES += \
     ro.vendor.light.notification_led=:player-5
