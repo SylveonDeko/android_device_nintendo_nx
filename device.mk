@@ -19,6 +19,7 @@ TARGET_TEGRA_VARIANT    ?= common
 TARGET_KERNEL_VERSION ?= mainline
 TARGET_AUDIO_HAL      ?= mainline
 TARGET_BLUETOOTH_HAL  ?= mainline
+TARGET_HEALTH_HAL     ?= mainline
 TARGET_LIGHT_HAL      ?= tegra
 TARGET_SENSORS_HAL    ?= iio
 

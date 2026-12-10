@@ -25,6 +25,11 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
     atv.setup.bt_remote_pairing=false
 
 
+# Health
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.vendor.health.periodic_chores_interval_fast=-1 \
+    ro.vendor.health.periodic_chores_interval_slow=-1
+
 # Lights
 PRODUCT_VENDOR_PROPERTIES += \
     ro.vendor.light.notification_led=:home
