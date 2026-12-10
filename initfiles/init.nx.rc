@@ -51,3 +51,4 @@ on post-fs-data
 on boot
     write /sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us 500
     write /sys/module/input_cfboost/parameters/boost_gpu 460800
+    write /sys/module/hid_nintendo/parameters/sleep_on_suspend 1
